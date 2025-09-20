@@ -37,9 +37,42 @@ console.log('#58. JavaScript homework example file')
  * - Підготовка функції для можливості легкого мокування та тестування за допомогою JEST.
  *
  */
+import fs, { createReadStream, createWriteStream, promises as fsPromises } from 'fs'
+import { createGunzip, createGzip } from 'zlib'
+import { join, parse } from 'path'
+import { pipeline } from 'stream'
+import { promisify } from 'util'
+
+const pipe = promisify(pipeline)
 
 async function compressFile(filePath) {
-  // code here
+  // Check if file exists first  
+  try {
+    await fsPromises.access(filePath)
+  } catch (error) {
+    throw new Error(`file "${filePath}" does not exist`)
+  }
+
+  const gzip = createGzip()
+  const fileStream = createReadStream(filePath)
+  const { dir, name, ext } = parse(filePath)
+  let destinationFilePath = join(dir, `${name}${ext}.gz`)
+
+  // Ensure unique file name
+  let counter = 1
+  while (fs.existsSync(destinationFilePath)) {
+    destinationFilePath = join(dir, `${name}_${counter}${ext}.gz`)
+    counter++
+  }
+
+  const writeStream = createWriteStream(destinationFilePath)
+
+  try {
+    await pipe(fileStream, gzip, writeStream)
+    return destinationFilePath
+  } catch (error) {
+    throw new Error(`Compression failed: ${error.message}`)
+  }
 }
 
 /*
@@ -76,20 +109,20 @@ async function compressFile(filePath) {
  */
 
 async function decompressFile(compressedFilePath, destinationFilePath) {
-  // code here
+ // code here
 }
 
 // ! Перевірка роботи функцій стиснення та розпакування файлів
-// async function performCompressionAndDecompression() {
-//   try {
-//     const compressedResult = await compressFile('./files/source.txt')
-//     console.log(compressedResult)
-//     const decompressedResult = await decompressFile(compressedResult, './files/source_decompressed.txt')
-//     console.log(decompressedResult)
-//   } catch (error) {
-//     console.error('Error during compression or decompression:', error)
-//   }
-// }
-// performCompressionAndDecompression()
+async function performCompressionAndDecompression() {
+  try {
+    const compressedResult = await compressFile('./files/source.txt')
+    console.log(compressedResult)
+    const decompressedResult = await decompressFile(compressedResult, './files/source_decompressed.txt')
+    console.log(decompressedResult)
+  } catch (error) {
+    console.error('Error during compression or decompression:', error)
+  }
+}
+performCompressionAndDecompression()
 
-export { compressFile, decompressFile }
+export { compressFile, decompressFile, performCompressionAndDecompression }
