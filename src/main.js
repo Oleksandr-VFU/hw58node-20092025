@@ -109,7 +109,33 @@ async function compressFile(filePath) {
  */
 
 async function decompressFile(compressedFilePath, destinationFilePath) {
- // code here
+    // Check if compressed file exists first
+  try {
+    await fsPromises.access(compressedFilePath)
+  } catch (error) {
+    throw new Error(`Failed to access file: ${error.message}`)
+  }
+
+  const gunzip = createGunzip()
+  const fileStream = createReadStream(compressedFilePath)
+  const { dir, name, ext } = parse(destinationFilePath)
+  let finalDestinationPath = destinationFilePath
+
+  // Ensure unique file name
+  let counter = 1
+  while (fs.existsSync(finalDestinationPath)) {
+    finalDestinationPath = join(dir, `${name}_${counter}${ext}`)
+    counter++
+  }
+
+  const writeStream = createWriteStream(finalDestinationPath)
+
+  try {
+    await pipe(fileStream, gunzip, writeStream)
+    return finalDestinationPath
+  } catch (error) {
+    throw new Error(`Decompression failed: ${error.message}`)
+  }
 }
 
 // ! Перевірка роботи функцій стиснення та розпакування файлів
